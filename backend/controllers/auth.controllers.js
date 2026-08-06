@@ -72,7 +72,8 @@ export const signOut=async (req,res) => {
     try {
         res.clearCookie("token")
 return res.status(200).json({message:"log out successfully"})
-    } catch (error) {
+    } 
+    catch (error) {
         return res.status(500).json(`sign out error ${error}`)
     }
 }

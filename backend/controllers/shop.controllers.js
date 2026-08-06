@@ -14,7 +14,8 @@ export const createEditShop=async (req,res) => {
         shop=await Shop.create({
         name,city,state,address,image,owner:req.userId
        })
-       }else{
+       }
+       else{
          shop=await Shop.findByIdAndUpdate(shop._id,{
         name,city,state,address,image,owner:req.userId
        },{new:true})
