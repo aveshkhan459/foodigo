@@ -21,25 +21,33 @@ const server = http.createServer(app);
 const FRONTEND_URL = process.env.FRONTEND_URL || "https://foodigo-rosy.vercel.app";
 
 app.use(
-  cors({
-    origin: FRONTEND_URL,
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-  })
+    cors({
+        origin: FRONTEND_URL,
+        credentials: true,
+        methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"]
+    })
 );
 
 const io = new Server(server, {
-  cors: {
-    origin: FRONTEND_URL,
-    credentials: true,
-    methods: ["GET", "POST"],
-  },
+    cors: {
+        origin: FRONTEND_URL,
+        credentials: true,
+        methods: ["GET", "POST", "PUT", "DELETE", "PATCH"]
+    }
 });
 
 app.set("io", io);
 
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
+
+app.get("/", (req, res) => {
+    res.json({
+        success: true,
+        message: "Foodigo Backend Running"
+    });
+});
 
 app.use("/api/auth", authRouter);
 app.use("/api/user", userRouter);
@@ -51,7 +59,12 @@ socketHandler(io);
 
 const port = process.env.PORT || 5000;
 
-server.listen(port, async () => {
-  await connectDb();
-  console.log(`Server started on ${port}`);
-});
+connectDb()
+    .then(() => {
+        server.listen(port, () => {
+            console.log(`Server started on ${port}`);
+        });
+    })
+    .catch((err) => {
+        console.error("Database Connection Error:", err);
+    });
