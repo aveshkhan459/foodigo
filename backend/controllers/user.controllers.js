@@ -1,3 +1,4 @@
+
 import User from "../models/user.model.js"
 
 export const getCurrentUser = async (req, res) => {
@@ -29,6 +30,12 @@ export const getCurrentUser = async (req, res) => {
 export const updateUserLocation = async (req, res) => {
     try {
         const { lat, lon } = req.body
+
+        if (!req.userId) {
+            return res.status(401).json({
+                message: "Unauthorized"
+            })
+        }
 
         if (lat === undefined || lon === undefined) {
             return res.status(400).json({
@@ -66,3 +73,4 @@ export const updateUserLocation = async (req, res) => {
         })
     }
 }
+

@@ -7,27 +7,42 @@ export const signUp = async (req, res) => {
     try {
         const { fullName, email, password, mobile, role } = req.body
 
-        let user = await User.findOne({ email })
-
-        if (user) {
-            return res.status(400).json({ message: "User Already exist." })
+        if (!fullName || !email || !password || !mobile || !role) {
+            return res.status(400).json({
+                message: "All fields are required."
+            })
         }
+
+        const normalizedEmail = email.trim().toLowerCase()
+        const normalizedMobile = mobile.toString().trim()
 
         if (password.length < 6) {
-            return res.status(400).json({ message: "password must be at least 6 characters." })
+            return res.status(400).json({
+                message: "Password must be at least 6 characters."
+            })
         }
 
-        if (mobile.length < 10) {
-            return res.status(400).json({ message: "mobile no must be at least 10 digits." })
+        if (normalizedMobile.length < 10) {
+            return res.status(400).json({
+                message: "Mobile number must be at least 10 digits."
+            })
+        }
+
+        let user = await User.findOne({ email: normalizedEmail })
+
+        if (user) {
+            return res.status(400).json({
+                message: "User already exists."
+            })
         }
 
         const hashedPassword = await bcrypt.hash(password, 10)
 
         user = await User.create({
-            fullName,
-            email,
+            fullName: fullName.trim(),
+            email: normalizedEmail,
             role,
-            mobile,
+            mobile: normalizedMobile,
             password: hashedPassword
         })
 
@@ -40,14 +55,16 @@ export const signUp = async (req, res) => {
             maxAge: 7 * 24 * 60 * 60 * 1000
         })
 
-        return res.status(201).json(user)
+        const userResponse = user.toObject()
+        delete userResponse.password
+
+        return res.status(201).json(userResponse)
 
     } catch (error) {
         console.error("Signup Error:", error)
 
         return res.status(500).json({
-            message: "Signup failed",
-            error: error.message
+            message: "Signup failed."
         })
     }
 }
@@ -56,16 +73,28 @@ export const signIn = async (req, res) => {
     try {
         const { email, password } = req.body
 
-        const user = await User.findOne({ email })
+        if (!email || !password) {
+            return res.status(400).json({
+                message: "Email and password are required."
+            })
+        }
+
+        const normalizedEmail = email.trim().toLowerCase()
+
+        const user = await User.findOne({ email: normalizedEmail })
 
         if (!user) {
-            return res.status(400).json({ message: "User does not exist." })
+            return res.status(400).json({
+                message: "User does not exist."
+            })
         }
 
         const isMatch = await bcrypt.compare(password, user.password)
 
         if (!isMatch) {
-            return res.status(400).json({ message: "incorrect Password" })
+            return res.status(400).json({
+                message: "Incorrect password."
+            })
         }
 
         const token = await genToken(user._id)
@@ -77,14 +106,16 @@ export const signIn = async (req, res) => {
             maxAge: 7 * 24 * 60 * 60 * 1000
         })
 
-        return res.status(200).json(user)
+        const userResponse = user.toObject()
+        delete userResponse.password
+
+        return res.status(200).json(userResponse)
 
     } catch (error) {
         console.error("Signin Error:", error)
 
         return res.status(500).json({
-            message: "Signin failed",
-            error: error.message
+            message: "Signin failed."
         })
     }
 }
@@ -98,15 +129,14 @@ export const signOut = async (req, res) => {
         })
 
         return res.status(200).json({
-            message: "log out successfully"
+            message: "Logged out successfully."
         })
 
     } catch (error) {
         console.error("Signout Error:", error)
 
         return res.status(500).json({
-            message: "Signout failed",
-            error: error.message
+            message: "Signout failed."
         })
     }
 }
@@ -115,7 +145,14 @@ export const sendOtp = async (req, res) => {
     try {
         const { email } = req.body
 
-        const user = await User.findOne({ email })
+        if (!email) {
+            return res.status(400).json({
+                message: "Email is required."
+            })
+        }
+
+        const normalizedEmail = email.trim().toLowerCase()
+        const user = await User.findOne({ email: normalizedEmail })
 
         if (!user) {
             return res.status(400).json({
@@ -130,18 +167,17 @@ export const sendOtp = async (req, res) => {
         user.isOtpVerified = false
 
         await user.save()
-        await sendOtpMail(email, otp)
+        await sendOtpMail(normalizedEmail, otp)
 
         return res.status(200).json({
-            message: "otp sent successfully"
+            message: "OTP sent successfully."
         })
 
     } catch (error) {
         console.error("Send OTP Error:", error)
 
         return res.status(500).json({
-            message: "Send OTP failed",
-            error: error.message
+            message: "Send OTP failed."
         })
     }
 }
@@ -150,11 +186,18 @@ export const verifyOtp = async (req, res) => {
     try {
         const { email, otp } = req.body
 
-        const user = await User.findOne({ email })
-
-        if (!user || user.resetOtp != otp || user.otpExpires < Date.now()) {
+        if (!email || !otp) {
             return res.status(400).json({
-                message: "invalid/expired otp"
+                message: "Email and OTP are required."
+            })
+        }
+
+        const normalizedEmail = email.trim().toLowerCase()
+        const user = await User.findOne({ email: normalizedEmail })
+
+        if (!user || user.resetOtp != otp || !user.otpExpires || user.otpExpires < Date.now()) {
+            return res.status(400).json({
+                message: "Invalid or expired OTP."
             })
         }
 
@@ -165,15 +208,14 @@ export const verifyOtp = async (req, res) => {
         await user.save()
 
         return res.status(200).json({
-            message: "otp verify successfully"
+            message: "OTP verified successfully."
         })
 
     } catch (error) {
         console.error("Verify OTP Error:", error)
 
         return res.status(500).json({
-            message: "Verify OTP failed",
-            error: error.message
+            message: "Verify OTP failed."
         })
     }
 }
@@ -182,11 +224,24 @@ export const resetPassword = async (req, res) => {
     try {
         const { email, newPassword } = req.body
 
-        const user = await User.findOne({ email })
+        if (!email || !newPassword) {
+            return res.status(400).json({
+                message: "Email and new password are required."
+            })
+        }
+
+        if (newPassword.length < 6) {
+            return res.status(400).json({
+                message: "Password must be at least 6 characters."
+            })
+        }
+
+        const normalizedEmail = email.trim().toLowerCase()
+        const user = await User.findOne({ email: normalizedEmail })
 
         if (!user || !user.isOtpVerified) {
             return res.status(400).json({
-                message: "otp verification required"
+                message: "OTP verification required."
             })
         }
 
@@ -198,15 +253,14 @@ export const resetPassword = async (req, res) => {
         await user.save()
 
         return res.status(200).json({
-            message: "password reset successfully"
+            message: "Password reset successfully."
         })
 
     } catch (error) {
         console.error("Reset Password Error:", error)
 
         return res.status(500).json({
-            message: "Reset Password failed",
-            error: error.message
+            message: "Password reset failed."
         })
     }
 }
@@ -215,12 +269,20 @@ export const googleAuth = async (req, res) => {
     try {
         const { fullName, email, mobile, role } = req.body
 
-        let user = await User.findOne({ email })
+        if (!fullName || !email || !role) {
+            return res.status(400).json({
+                message: "Full name, email and role are required."
+            })
+        }
+
+        const normalizedEmail = email.trim().toLowerCase()
+
+        let user = await User.findOne({ email: normalizedEmail })
 
         if (!user) {
             user = await User.create({
-                fullName,
-                email,
+                fullName: fullName.trim(),
+                email: normalizedEmail,
                 mobile,
                 role
             })
@@ -235,14 +297,17 @@ export const googleAuth = async (req, res) => {
             maxAge: 7 * 24 * 60 * 60 * 1000
         })
 
-        return res.status(200).json(user)
+        const userResponse = user.toObject()
+        delete userResponse.password
+
+        return res.status(200).json(userResponse)
 
     } catch (error) {
         console.error("Google Auth Error:", error)
 
         return res.status(500).json({
-            message: "Google authentication failed",
-            error: error.message
+            message: "Google authentication failed."
         })
     }
 }
+
